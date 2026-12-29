@@ -6,6 +6,8 @@ import {
   loadLogsFromStorage,
   saveLogsToStorage,
   loadCategoriesFromStorage,
+  isDemoData,
+  clearAllData,
 } from './utils/storage';
 import { toISODateString, shiftDate, isToday, isYesterday } from './utils/dateUtils';
 import {
@@ -32,6 +34,8 @@ export default function App() {
   const [categories, setCategories] = useState<GoalCategory[]>([]);
   const [activeView, setActiveView] = useState<'today' | 'timeline' | 'insights'>('today');
 
+  const [showDemoNotice, setShowDemoNotice] = useState(false);
+
   // Modal states
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
@@ -47,6 +51,7 @@ export default function App() {
     setHabits(loadedHabits);
     setLogs(loadedLogs);
     setCategories(loadedCategories);
+    setShowDemoNotice(isDemoData());
   }, []);
 
   // Compute stats map for all habits
@@ -194,6 +199,7 @@ export default function App() {
   const handleDataReset = (newHabits: Habit[], newLogs: HabitLog[]) => {
     setHabits(newHabits);
     setLogs(newLogs);
+    setShowDemoNotice(isDemoData());
   };
 
   return (
@@ -212,6 +218,23 @@ export default function App() {
 
       {/* Main Container */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        {showDemoNotice && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <span>هذه بيانات تجريبية للتعريف بالتطبيق، وليست بياناتك.</span>
+            <button
+              type="button"
+              className="rounded-lg bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700"
+              onClick={() => {
+                if (window.confirm('سيتم حذف البيانات التجريبية وأي تعديلات عليها. هل تريد البدء من جديد؟')) {
+                  const empty = clearAllData();
+                  handleDataReset(empty.habits, empty.logs);
+                }
+              }}
+            >
+              ابدأ من جديد
+            </button>
+          </div>
+        )}
         {/* Behavioral Recovery Banner: "Never Miss Twice" prompt if yesterday had a miss */}
         {isToday(selectedDate) && hadYesterdayMisses && (
           <div className="bg-amber-50/70 border border-amber-200/90 rounded-2xl p-4 flex items-start gap-3.5 shadow-xs">
