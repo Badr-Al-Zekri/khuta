@@ -200,9 +200,11 @@ export function generateDemoData(): { habits: Habit[]; logs: HabitLog[] } {
 export function loadHabitsFromStorage(): Habit[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_HABITS);
-    if (raw) {
+    // An empty list is a valid saved state (user cleared or deleted everything).
+    // Only seed demo data when nothing has ever been saved.
+    if (raw !== null) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed)) {
         return parsed;
       }
     }
