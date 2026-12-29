@@ -3,6 +3,10 @@ import {
   exportDataAsJSON,
   clearAllData,
   reloadDemoData,
+  isHabit,
+  isLog,
+  isCategory,
+  setDemoData,
   saveHabitsToStorage,
   saveLogsToStorage,
   saveCategoriesToStorage,
@@ -43,7 +47,15 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
         const text = event.target?.result as string;
         const parsed = JSON.parse(text);
 
-        if (Array.isArray(parsed.habits) && Array.isArray(parsed.logs)) {
+        if (
+          Array.isArray(parsed?.habits) &&
+          parsed.habits.every(isHabit) &&
+          Array.isArray(parsed.logs) &&
+          parsed.logs.every(isLog) &&
+          (parsed.categories === undefined ||
+            (Array.isArray(parsed.categories) && parsed.categories.every(isCategory)))
+        ) {
+          setDemoData(false);
           saveHabitsToStorage(parsed.habits);
           saveLogsToStorage(parsed.logs);
           if (Array.isArray(parsed.categories)) {
