@@ -43,6 +43,49 @@ export const DEFAULT_CATEGORIES: GoalCategory[] = [
   },
 ];
 
+const STORAGE_KEY_DEMO = 'khuta_demo_v2';
+
+// Stored and imported data is checked before use: one malformed record used to
+// crash the whole page on every load.
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const hasStrings = (v: unknown, keys: string[]) =>
+  isObject(v) && keys.every((key) => typeof v[key] === 'string');
+
+export const isHabit = (v: unknown): v is Habit => {
+  if (!hasStrings(v, ['id', 'title', 'categoryId', 'timeOfDay', 'createdAt'])) return false;
+  const frequency = (v as Record<string, unknown>).frequency;
+  if (!isObject(frequency) || typeof frequency.type !== 'string') return false;
+  return frequency.daysOfWeek === undefined || Array.isArray(frequency.daysOfWeek);
+};
+export const isLog = (v: unknown): v is HabitLog => hasStrings(v, ['habitId', 'date', 'status']);
+export const isCategory = (v: unknown): v is GoalCategory => hasStrings(v, ['id', 'name']);
+
+/** Returns the stored list, or null when nothing was ever saved. */
+function readList<T>(key: string, isValid: (v: unknown) => v is T): T[] | null {
+  const raw = localStorage.getItem(key);
+  if (raw === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.every(isValid)) return parsed;
+    // Keep the original so it can be recovered, then use what is still readable.
+    localStorage.setItem(`${key}_damaged`, raw);
+    return Array.isArray(parsed) ? parsed.filter(isValid) : [];
+  } catch (e) {
+    console.error(`Error reading ${key} from localStorage`, e);
+    localStorage.setItem(`${key}_damaged`, raw);
+    return [];
+  }
+}
+
+export function isDemoData(): boolean {
+  return localStorage.getItem(STORAGE_KEY_DEMO) === '1';
+}
+
+export function setDemoData(demo: boolean): void {
+  if (demo) localStorage.setItem(STORAGE_KEY_DEMO, '1');
+  else localStorage.removeItem(STORAGE_KEY_DEMO);
+}
+
 /**
  * Generate realistic demonstration data spanning 21 days for realistic charts, streaks, and insights.
  */
@@ -199,22 +242,17 @@ export function generateDemoData(): { habits: Habit[]; logs: HabitLog[] } {
 // Local Storage Wrappers
 export function loadHabitsFromStorage(): Habit[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_HABITS);
     // An empty list is a valid saved state (user cleared or deleted everything).
     // Only seed demo data when nothing has ever been saved.
-    if (raw !== null) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return parsed;
-      }
-    }
+    const saved = readList(STORAGE_KEY_HABITS, isHabit);
+    if (saved !== null) return saved;
   } catch (e) {
     console.error('Error loading habits from localStorage', e);
   }
-  // If first time or empty, return demo data
   const demo = generateDemoData();
   saveHabitsToStorage(demo.habits);
   saveLogsToStorage(demo.logs);
+  setDemoData(true);
   return demo.habits;
 }
 
@@ -228,14 +266,11 @@ export function saveHabitsToStorage(habits: Habit[]): void {
 
 export function loadLogsFromStorage(): HabitLog[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_LOGS);
-    if (raw) {
-      return JSON.parse(raw);
-    }
+    return readList(STORAGE_KEY_LOGS, isLog) ?? [];
   } catch (e) {
     console.error('Error loading logs from localStorage', e);
+    return [];
   }
-  return [];
 }
 
 export function saveLogsToStorage(logs: HabitLog[]): void {
@@ -248,10 +283,8 @@ export function saveLogsToStorage(logs: HabitLog[]): void {
 
 export function loadCategoriesFromStorage(): GoalCategory[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_CATEGORIES);
-    if (raw) {
-      return JSON.parse(raw);
-    }
+    const saved = readList(STORAGE_KEY_CATEGORIES, isCategory);
+    if (saved !== null && saved.length > 0) return saved;
   } catch (e) {
     console.error('Error loading categories from localStorage', e);
   }
@@ -295,6 +328,7 @@ export function clearAllData(): { habits: Habit[]; logs: HabitLog[] } {
   localStorage.removeItem(STORAGE_KEY_LOGS);
   saveHabitsToStorage([]);
   saveLogsToStorage([]);
+  setDemoData(false);
   return { habits: [], logs: [] };
 }
 
@@ -303,5 +337,6 @@ export function reloadDemoData(): { habits: Habit[]; logs: HabitLog[] } {
   const demo = generateDemoData();
   saveHabitsToStorage(demo.habits);
   saveLogsToStorage(demo.logs);
+  setDemoData(true);
   return demo;
 }
